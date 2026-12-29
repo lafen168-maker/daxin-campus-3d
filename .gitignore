@@ -1,0 +1,4 @@
+# Keep local reference downloads & student photos out of public GitHub repo
+assets/references/
+.DS_Store
+Thumbs.db

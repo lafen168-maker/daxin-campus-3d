@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>臺中市大新國小 3D 互動校園導覽 × B5-1 生成式 AI 工作坊</title>
+  <meta name="description" content="與可愛大新小學生一起漫步臺中市南屯區大新國小 3D 實景校園，探索藍海操場、世界村共融遊戲場、文心森林公園圓滿戶外劇場與 B5-1 生成式 AI 融入教學工作坊彩蛋！" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Floating 3D-Projected Labels -->
+  <div id="labels-layer"></div>
+
+  <!-- Welcome / Loading Screen -->
+  <div id="loading-screen">
+    <div class="loading-card">
+      <div class="loading-rainbow">
+        <span class="rainbow-pill green">健康自信</span>
+        <span class="rainbow-pill red">探索創新</span>
+        <span class="rainbow-pill blue">尊重關懷</span>
+      </div>
+      <h1>🏫 大新國小 3D 校園探險</h1>
+      <p class="loading-subtitle">
+        <strong>臺中市南屯區大新國民小學 × B5-1 生成式 AI 融入教學工作坊</strong><br />
+        化身大新可愛小學生「小新」，漫步藍海操場、世界村共融遊戲場、一樓演奏廳與文心森林公園，尋找 <strong>7 位互動角色</strong> 解鎖 B5-1 研習彩蛋與徽章！
+      </p>
+      <div class="loading-bar-wrap">
+        <div class="loading-bar" id="loading-bar"></div>
+      </div>
+      <div class="loading-tips" id="loading-tips">正在載入 3D 引擎與校園模型...</div>
+      <button class="start-btn" id="start-btn" disabled>⏳ 校園建構中...</button>
+    </div>
+  </div>
+
+  <!-- Top HUD -->
+  <header id="hud-top">
+    <div class="brand-panel">
+      <div class="brand-emblem">🎒</div>
+      <div class="brand-text">
+        <h2>大新國小 3D 校園 × B5-1 研習彩蛋</h2>
+        <p>大新之心 ☆ 明日之星 ｜ 臺中市南屯區文心路一段 280 號</p>
+        <div class="zone-badge" id="zone-badge">🏫 文心路正門 ＆ 聰勤門前庭</div>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <button class="hud-btn active" id="btn-cam-follow">👦 跟隨小學生</button>
+      <button class="hud-btn" id="btn-cam-bird">🦅 鳥瞰全景</button>
+      <button class="hud-btn" id="btn-time">☀️ 陽光午后</button>
+      <button class="hud-btn active" id="btn-labels">🏷️ 地標</button>
+      <button class="hud-btn" id="btn-toggle-panel">🧭 導覽列</button>
+      <button class="hud-btn b51-highlight" id="btn-handbook">
+        📘 B5-1 彩蛋手冊 <span class="badge-counter" id="badge-count">0/7</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Side Drawer: Costume Switcher & Campus Tour Stops -->
+  <aside id="side-panel">
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>👕 小學生換裝（實景考據）</span>
+      </div>
+      <div class="outfit-row" id="outfit-row"></div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>🗺️ 校園 ＆ 周邊導覽站</span>
+        <span style="font-size:11px;color:#627d98;">點擊即前往</span>
+      </div>
+      <div class="tour-list" id="tour-list"></div>
+      <div class="auto-tour-bar">
+        <button class="mini-action-btn" id="btn-auto-tour">🎬 開始導覽巡禮</button>
+        <button class="mini-action-btn secondary" id="btn-next-stop">下一站 ⏭</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Bottom HUD: Live Interactive 2D Minimap + Controls Hint -->
+  <div id="right-hud">
+    <div class="minimap-card">
+      <div class="minimap-header">
+        <span>🧭 即時小地圖（點擊可移動）</span>
+        <span>N ↑</span>
+      </div>
+      <canvas id="minimap-canvas" width="172" height="174"></canvas>
+    </div>
+    <div class="controls-hint">
+      <kbd>WASD</kbd>/<kbd>方向鍵</kbd> 走路・<kbd>Shift</kbd> 跑步・<kbd>Space</kbd> 跳躍<br />
+      <kbd>點地面</kbd> 自動走去・<kbd>拖曳</kbd> 轉視角・<kbd>E</kbd> 角色互動
+    </div>
+  </div>
+
+  <!-- Auto-Popup Verified Building & Office Directory Card -->
+  <aside id="zone-guide-card" aria-live="polite">
+    <div class="zg-head">
+      <div>
+        <div class="zg-title" id="zg-title">🏫 場館導覽</div>
+        <div class="zg-sub" id="zg-sub"></div>
+      </div>
+      <button class="zg-close" id="zg-close" title="暫時收合">✕</button>
+    </div>
+    <div class="zg-alert" id="zg-alert" style="display:none;"></div>
+    <div class="zg-floors" id="zg-floors"></div>
+    <button class="zg-action-btn" id="zg-action-btn" style="display:none;"></button>
+  </aside>
+
+  <!-- Mobile D-Pad -->
+  <div id="mobile-dpad">
+    <button class="dpad-btn dpad-up" id="dpad-up">▲</button>
+    <button class="dpad-btn dpad-down" id="dpad-down">▼</button>
+    <button class="dpad-btn dpad-left" id="dpad-left">◀</button>
+    <button class="dpad-btn dpad-right" id="dpad-right">▶</button>
+    <button class="dpad-btn dpad-jump" id="dpad-jump">跳</button>
+  </div>
+
+  <!-- Proximity Interaction Pill -->
+  <div id="interact-prompt">
+    <button class="interact-pill" id="interact-btn">💬 按 [E] 互動對話</button>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast"></div>
+
+  <!-- RPG Character Dialogue Overlay -->
+  <div id="dialogue-overlay">
+    <section id="dialogue-box" aria-live="polite">
+      <div class="dialogue-header">
+        <div class="npc-avatar" id="dlg-avatar">🤖</div>
+        <div class="npc-title-wrap">
+          <div class="npc-tags">
+            <span class="npc-tag b51" id="dlg-role">B5-1 研習特派員</span>
+            <span class="npc-tag" id="dlg-loc">📍 一樓演奏廳</span>
+          </div>
+          <div class="npc-name" id="dlg-name">數位學伴 e度</div>
+        </div>
+        <button class="dialogue-close" id="dlg-close" title="關閉對話 (Esc)">✕</button>
+      </div>
+      <div class="dialogue-body" id="dlg-body"></div>
+      <div class="dialogue-choices" id="dlg-choices"></div>
+    </section>
+  </div>
+
+  <!-- Computer Classroom Entry & Padlet Modal (A201 / A202 / A301) -->
+  <div class="modal-backdrop" id="comp-modal">
+    <div class="modal-card" style="max-width: 680px;">
+      <div class="modal-head">
+        <h3 id="comp-modal-title">🖥️ 歡迎進入電腦教室一（A201）</h3>
+        <button class="dialogue-close" id="comp-modal-close">✕</button>
+      </div>
+
+      <div class="comp-tabs" id="comp-tabs"></div>
+
+      <div class="meet-banner">
+        <span style="font-size:24px;">📡</span>
+        <div>
+          <div id="comp-room-floor">A 棟文心樓 2F（總務處 A101 正上方）</div>
+          <div style="font-size:12.5px;color:#087f5b;margin-top:2px;">
+            本次 B5-1 研習採 <strong>Google Meet 三間電腦教室（A201・A202・A301）同步教學</strong>，任一間教室皆可同步參與！
+          </div>
+        </div>
+      </div>
+
+      <div class="padlet-box">
+        <h4>✨ 今日研習教材牆：B5-1 生成式 AI 融入教學工作坊</h4>
+        <p>
+          講師今天將在電腦教室帶領大家實作與講解 <strong>B5-1 生成式 AI 融入教學</strong> 精彩內容！<br />
+          請點擊下方按鈕開啟本次研習專屬 <strong>Padlet 互動資源牆</strong>：
+        </p>
+        <div class="padlet-actions">
+          <a class="padlet-open-btn" id="padlet-open-link" href="https://padlet.com/wuqi/b5_1-ai-xq3v8my48sspxemi" target="_blank" rel="noopener noreferrer">
+            🚀 立即開啟 B5-1 研習 Padlet
+          </a>
+          <button class="padlet-copy-btn" id="padlet-copy-btn">📋 複製 Padlet 網址</button>
+        </div>
+        <div class="padlet-url-chip">https://padlet.com/wuqi/b5_1-ai-xq3v8my48sspxemi</div>
+      </div>
+
+      <p style="font-size:12.5px;color:#526071;line-height:1.6;">
+        💡 <strong>小提醒</strong>：A 棟文心樓 1 樓有總務處、人事／會計室、學務處、教務處與穿堂一；2 樓為電腦教室一 (A201)、電腦教室二 (A202) 與校長室 (A203)；3 樓為電腦教室三 (A301) 與雙層圖書室 (A305／A405)。
+      </p>
+    </div>
+  </div>
+
+  <!-- B5-1 Handbook & Collectible Badges Modal -->
+  <div class="modal-backdrop" id="handbook-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>📘 B5-1 生成式 AI 融入教學工作坊 × 校園彩蛋手冊</h3>
+        <button class="dialogue-close" id="modal-close">✕</button>
+      </div>
+
+      <div id="cert-banner" style="display:none;margin-bottom:16px;padding:14px 18px;border-radius:16px;background:linear-gradient(135deg,#fff3bf,#ffd43b);color:#7c2d12;font-weight:800;text-align:center;">
+        🏆 恭喜達成大滿貫！您已集滿全校 7 枚「大新國小 × B5-1 生成式 AI 探索徽章」—— AI 賦能教師，我思故我在！
+      </div>
+
+      <h4 style="font-size:15px;color:#102a43;margin-bottom:10px;">🏅 校園互動探索徽章（點擊卡片可直達角色位置）</h4>
+      <div class="badge-grid" id="badge-grid"></div>
+
+      <h4 style="font-size:15px;color:#102a43;margin-top:8px;margin-bottom:6px;">✨ B5-1 工作坊六大核心重點速查</h4>
+      <div class="b51-cards" id="b51-cards"></div>
+
+      <p style="margin-top:16px;font-size:12px;color:#627d98;text-align:right;">
+        校園參考資料：臺中市南屯區大新國小官網（dses.tc.edu.tw）、115 學年度配置圖、OpenStreetMap ＆ 教育部 B5-1 工作坊簡報
+      </p>
+    </div>
+  </div>
+
+  <!-- Load Three.js r160 ES Module cleanly (works on GitHub Pages, Netlify, localhost & file://) -->
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+    window.THREE = THREE;
+    window.dispatchEvent(new Event("three-ready"));
+  </script>
+
+  <!-- Pure Static Relative Scripts (Zero Build Step Needed!) -->
+  <script src="./js/data.js"></script>
+  <script src="./js/world.js"></script>
+  <script src="./js/characters.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
