@@ -12,11 +12,18 @@
     scene.background = new THREE.Color(0x87ceeb);
     scene.fog = new THREE.FogExp2(0x9bd7f2, 0.00165);
 
-    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 950);
+    const isCompactViewport = () => window.innerWidth <= 900;
+    const isPhoneViewport = () => window.innerWidth <= 680;
+    const getResponsiveFov = () => {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      return aspect < 0.85 ? 60 : aspect < 1.1 ? 54 : 48;
+    };
+
+    const camera = new THREE.PerspectiveCamera(getResponsiveFov(), window.innerWidth / window.innerHeight, 0.5, 950);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhoneViewport() ? 1.5 : 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -117,24 +124,53 @@
       visitedCompRooms: new Set()
     };
 
-    // Camera pointer drag + click-to-walk
+    // Multi-touch & Mouse Camera Controller (1-finger drag to orbit, 2-finger pinch to zoom, tap to walk/talk!)
+    const activePointers = new Map();
     let isDragging = false;
+    let dragPointerId = null;
     let dragStartX = 0, dragStartY = 0;
     let dragMoved = 0;
+    let lastPinchDist = null;
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
     renderer.domElement.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      isDragging = true;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-      dragMoved = 0;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        isDragging = true;
+        dragPointerId = e.pointerId;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragMoved = 0;
+        lastPinchDist = null;
+      } else if (activePointers.size === 2) {
+        isDragging = false;
+        dragMoved = 999; // Cancel tap-to-walk when pinching
+        const pts = Array.from(activePointers.values());
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
     });
 
     window.addEventListener("pointermove", (e) => {
-      if (!isDragging) return;
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist !== null) {
+          const delta = lastPinchDist - dist;
+          const maxD = state.camMode === "bird" ? 390 : 120;
+          const minD = state.camMode === "bird" ? 50 : 10;
+          state.camDist = Math.max(minD, Math.min(maxD, state.camDist + delta * 0.22));
+        }
+        lastPinchDist = dist;
+        return;
+      }
+
+      if (!isDragging || e.pointerId !== dragPointerId) return;
       const dx = e.clientX - dragStartX;
       const dy = e.clientY - dragStartY;
       dragStartX = e.clientX;
@@ -145,11 +181,20 @@
       state.camPitch = Math.max(0.16, Math.min(1.25, state.camPitch + dy * 0.0045));
     });
 
-    window.addEventListener("pointerup", (e) => {
-      if (!isDragging) return;
+    function handlePointerEnd(e) {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        lastPinchDist = null;
+      }
+      if (e.pointerId !== dragPointerId) return;
+      const wasDrag = isDragging;
       isDragging = false;
-      // Treat tiny movement as click-to-walk or click-on-NPC
-      if (dragMoved < 7 && !isModalOrDialogueOpen()) {
+      dragPointerId = null;
+
+      // Treat tiny movement as click/tap-to-walk or tap-on-NPC
+      const tapThreshold = e.pointerType === "touch" ? 12 : 7;
+      if (wasDrag && dragMoved < tapThreshold && !isModalOrDialogueOpen()) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -194,7 +239,10 @@
           clickRing.material.opacity = 0.95;
         }
       }
-    });
+    }
+
+    window.addEventListener("pointerup", handlePointerEnd);
+    window.addEventListener("pointercancel", handlePointerEnd);
 
     renderer.domElement.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -238,7 +286,7 @@
       state.keys[e.code] = false;
     });
 
-    // Mobile D-pad bindings
+    // Mobile D-pad bindings (multi-touch safe)
     const dpadMap = {
       "dpad-up": "ArrowUp",
       "dpad-down": "ArrowDown",
@@ -248,10 +296,20 @@
     Object.entries(dpadMap).forEach(([id, key]) => {
       const el = document.getElementById(id);
       if (!el) return;
-      const down = (e) => { e.preventDefault(); state.keys[key] = true; state.targetPoint = null; };
-      const up = () => { state.keys[key] = false; };
+      const down = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (_) {} }
+        state.keys[key] = true;
+        state.targetPoint = null;
+      };
+      const up = (e) => {
+        if (e) e.stopPropagation();
+        state.keys[key] = false;
+      };
       el.addEventListener("pointerdown", down);
       el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
       el.addEventListener("pointerleave", up);
     });
     const dpadJump = document.getElementById("dpad-jump");
@@ -337,6 +395,9 @@
       btn.addEventListener("click", () => {
         state.autoTourActive = false;
         updateAutoTourBtn();
+        if (isCompactViewport()) {
+          document.getElementById("side-panel").classList.add("collapsed");
+        }
         goToTourStop(idx, true);
       });
       tourList.appendChild(btn);
@@ -503,6 +564,11 @@
     btnTogglePanel.addEventListener("click", () => {
       document.getElementById("side-panel").classList.toggle("collapsed");
     });
+
+    // Default-collapse side tour drawer on phones & narrow tablets so 3D view stays spacious
+    if (isCompactViewport()) {
+      document.getElementById("side-panel").classList.add("collapsed");
+    }
 
     // ---------------------------------------------------------
     // 6. INTERACTIVE DIALOGUE & BADGE SYSTEM
@@ -742,7 +808,22 @@
     const zgAlert = document.getElementById("zg-alert");
     const zgFloors = document.getElementById("zg-floors");
     const zgActionBtn = document.getElementById("zg-action-btn");
-    document.getElementById("zg-close").addEventListener("click", () => {
+    const zgToggleBtn = document.getElementById("zg-toggle");
+    const zgHead = document.getElementById("zg-head");
+    if (isPhoneViewport()) {
+      zgCard.classList.add("minimized");
+    }
+    zgToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      zgCard.classList.toggle("minimized");
+    });
+    zgHead.addEventListener("click", () => {
+      if (isPhoneViewport()) {
+        zgCard.classList.toggle("minimized");
+      }
+    });
+    document.getElementById("zg-close").addEventListener("click", (e) => {
+      e.stopPropagation();
       state.dismissedZoneKey = state.currentZoneKey;
       zgCard.classList.remove("visible");
     });
@@ -1196,6 +1277,9 @@
 
       if (state.showLabels) {
         const w = window.innerWidth, h = window.innerHeight;
+        const padX = isPhoneViewport() ? 32 : 60;
+        const padTop = isPhoneViewport() ? 115 : 84;
+        const padBot = isPhoneViewport() ? 145 : 75;
         // Prioritize NPC labels & computer rooms in follow mode, and landmarks/buildings in bird mode
         const candidates = [];
         floatingLabels.forEach((lb) => {
@@ -1208,7 +1292,7 @@
           const maxDist = state.camMode === "bird" ? 560 : (isNpc || isComp ? 95 : isLandmark ? 380 : 165);
           const sx = (tmpVec.x * 0.5 + 0.5) * w;
           const sy = (-tmpVec.y * 0.5 + 0.5) * h;
-          const inSafeBounds = tmpVec.z < 1 && dist < maxDist && sx > 60 && sx < w - 60 && sy > 84 && sy < h - 75;
+          const inSafeBounds = tmpVec.z < 1 && dist < maxDist && sx > padX && sx < w - padX && sy > padTop && sy < h - padBot;
           if (!inSafeBounds || (state.camMode === "bird" && (isNpc || isComp) && !lb.cls.includes("b51-main"))) {
             lb.el.style.opacity = "0";
             lb.el.style.pointerEvents = "none";
@@ -1219,21 +1303,28 @@
         });
 
         candidates.sort((a, b) => a.prio - b.prio || a.dist - b.dist);
+        const maxLabels = isPhoneViewport() ? 5 : 14;
         const placed = [];
         candidates.forEach(({ lb, sx, sy, dist }) => {
+          if (placed.length >= maxLabels) {
+            lb.el.style.opacity = "0";
+            lb.el.style.pointerEvents = "none";
+            return;
+          }
           let y = sy;
-          const bw = 175, bh = 30;
+          const bw = isPhoneViewport() ? 145 : 175;
+          const bh = isPhoneViewport() ? 26 : 30;
           let hidden = false;
           for (let tries = 0; tries < 2; tries++) {
             const hit = placed.some((p) => Math.abs(p.x - sx) < bw * 0.85 && Math.abs(p.y - y) < bh);
             if (!hit) break;
             if (tries === 0) {
-              y -= 30;
+              y -= bh;
             } else {
               hidden = true;
             }
           }
-          if (hidden || y < 80) {
+          if (hidden || y < padTop) {
             lb.el.style.opacity = "0";
             lb.el.style.pointerEvents = "none";
           } else {
@@ -1251,8 +1342,10 @@
     }
 
     window.addEventListener("resize", () => {
+      camera.fov = getResponsiveFov();
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhoneViewport() ? 1.5 : 2));
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 

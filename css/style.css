@@ -28,16 +28,20 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   font-family: var(--font-sans);
   background: #87ceeb;
   color: var(--text-main);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #canvas-container {
   position: fixed;
   inset: 0;
   z-index: 1;
+  touch-action: none;
 }
 
 #canvas-container canvas {
@@ -45,6 +49,7 @@ html, body {
   width: 100%;
   height: 100%;
   cursor: grab;
+  touch-action: none;
 }
 
 #canvas-container canvas:active {
@@ -165,14 +170,14 @@ html, body {
 /* Top HUD Bar */
 #hud-top {
   position: fixed;
-  top: 14px;
-  left: 14px;
-  right: 14px;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
   z-index: 20;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
   pointer-events: none;
 }
 
@@ -1007,6 +1012,40 @@ html, body {
   margin-bottom: 6px;
 }
 
+.zg-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.zg-toggle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: #e7f5ff;
+  color: #1971c2;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#zone-guide-card.minimized .zg-content {
+  display: none;
+}
+
+#zone-guide-card.minimized .zg-head {
+  margin-bottom: 0;
+}
+
+#zone-guide-card.minimized .zg-toggle {
+  transform: rotate(-90deg);
+}
+
 .zg-title {
   font-size: 14.5px;
   font-weight: 800;
@@ -1226,58 +1265,344 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
-/* Mobile D-Pad */
+/* Mobile & Touch D-Pad */
 #mobile-dpad {
   display: none;
   position: fixed;
-  left: 16px;
-  bottom: 18px;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 22;
-  width: 128px;
-  height: 128px;
+  width: 132px;
+  height: 132px;
+  touch-action: none;
 }
 
 .dpad-btn {
   position: absolute;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.8);
-  background: rgba(16, 42, 67, 0.65);
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(16, 42, 67, 0.68);
+  backdrop-filter: blur(6px);
   color: #fff;
   font-size: 16px;
   font-weight: 800;
   cursor: pointer;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
 }
 
-.dpad-up { top: 0; left: 44px; }
-.dpad-down { bottom: 0; left: 44px; }
-.dpad-left { top: 44px; left: 0; }
-.dpad-right { top: 44px; right: 0; }
-.dpad-jump { top: 44px; left: 44px; background: rgba(245, 159, 0, 0.85); font-size: 13px; }
+.dpad-btn:active {
+  transform: scale(0.92);
+  background: rgba(28, 126, 214, 0.9);
+}
 
-@media (max-width: 860px) {
-  #side-panel {
-    width: 235px;
+.dpad-up { top: 0; left: 45px; }
+.dpad-down { bottom: 0; left: 45px; }
+.dpad-left { top: 45px; left: 0; }
+.dpad-right { top: 45px; right: 0; }
+.dpad-jump { top: 45px; left: 45px; background: rgba(245, 159, 0, 0.88); font-size: 13px; }
+
+/* Show touch D-pad on all touch devices (phones & tablets) or narrow viewports */
+@media (pointer: coarse), (max-width: 900px) {
+  #mobile-dpad {
+    display: block;
   }
   .controls-hint {
     display: none;
   }
-  #mobile-dpad {
-    display: block;
-  }
+}
+
+/* Tablet Layout (681px - 1024px) */
+@media (max-width: 1024px) {
   .brand-panel {
-    max-width: 250px;
-    padding: 8px 11px;
+    max-width: 300px;
+    padding: 8px 12px;
   }
   .brand-text h2 {
-    font-size: 13.5px;
+    font-size: 14px;
   }
   .brand-text p {
     display: none;
   }
   .hud-btn {
-    padding: 7px 10px;
+    padding: 8px 11px;
+    font-size: 12.5px;
+  }
+  #side-panel {
+    top: 114px;
+    width: 248px;
+    max-height: calc(100dvh - 220px);
+  }
+  #zone-guide-card {
+    top: 114px;
+    width: 280px;
+    max-height: calc(100dvh - 350px);
+  }
+  #minimap-canvas {
+    width: 148px;
+    height: 150px;
+  }
+}
+
+/* Phone Portrait & Small Screens (<= 680px) */
+@media (max-width: 680px) {
+  .loading-card {
+    padding: 24px 20px;
+    border-radius: 22px;
+    width: 92%;
+  }
+  .loading-card h1 {
+    font-size: 21px;
+  }
+  .loading-subtitle {
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  .start-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 12px 18px;
+    font-size: 15px;
+  }
+
+  #hud-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+  .brand-panel {
+    max-width: 100%;
+    width: 100%;
+    padding: 7px 11px;
+    border-radius: 14px;
+    gap: 9px;
+  }
+  .brand-emblem {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 18px;
+  }
+  .brand-text {
+    min-width: 0;
+    flex: 1;
+  }
+  .brand-text h2 {
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .zone-badge {
+    font-size: 10.5px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .top-controls {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .top-controls::-webkit-scrollbar {
+    display: none;
+  }
+  .hud-btn {
+    flex-shrink: 0;
+    padding: 7px 11px;
     font-size: 12px;
+  }
+
+  #side-panel {
+    top: calc(118px + env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    width: min(86vw, 300px);
+    max-height: calc(100dvh - 145px);
+    z-index: 32;
+  }
+  #side-panel.collapsed {
+    transform: translateX(-110%);
+  }
+  .tour-list {
+    max-height: 38dvh;
+  }
+
+  /* Compact expandable Building Guide Card right under top HUD on phones */
+  #zone-guide-card {
+    top: calc(118px + env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    left: max(10px, env(safe-area-inset-left));
+    width: auto;
+    max-height: 42dvh;
+    padding: 9px 12px;
+    border-radius: 14px;
+    transform: translateY(-20px);
+  }
+  #zone-guide-card.visible {
+    transform: translateY(0);
+  }
+  .zg-title {
+    font-size: 13px;
+  }
+  .zg-sub {
+    font-size: 10.5px;
+  }
+
+  /* Compact bottom-right minimap beside bottom-left D-pad */
+  #right-hud {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .minimap-card {
+    padding: 5px;
+    border-radius: 13px;
+  }
+  .minimap-header {
+    font-size: 9.5px;
+    margin-bottom: 3px;
+  }
+  #minimap-canvas {
+    width: 112px;
+    height: 114px;
+  }
+
+  #mobile-dpad {
+    width: 120px;
+    height: 120px;
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .dpad-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+  }
+  .dpad-up { left: 41px; }
+  .dpad-down { left: 41px; }
+  .dpad-left { top: 41px; }
+  .dpad-right { top: 41px; }
+  .dpad-jump { top: 41px; left: 41px; font-size: 12px; }
+
+  #interact-prompt {
+    bottom: calc(168px + env(safe-area-inset-bottom));
+    max-width: 92vw;
+  }
+  .interact-pill {
+    padding: 9px 16px;
+    font-size: 13px;
+  }
+
+  /* Full-width bottom-sheet dialogue on phones */
+  #dialogue-overlay {
+    padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+  }
+  #dialogue-box {
+    padding: 14px 14px;
+    border-radius: 18px;
+    max-height: 76dvh;
+  }
+  .npc-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+    border-radius: 13px;
+  }
+  .npc-name {
+    font-size: 15.5px;
+  }
+  .dialogue-body {
+    font-size: 13.5px;
+    max-height: 30dvh;
+    padding: 9px 11px;
+  }
+  .dialogue-choices {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .choice-btn {
+    padding: 10px 12px;
+    font-size: 13px;
+    min-height: 42px;
+  }
+
+  /* Responsive Modals (Padlet & Handbook) */
+  .modal-backdrop {
+    padding: 10px;
+  }
+  .modal-card {
+    padding: 16px 15px;
+    border-radius: 18px;
+    max-height: 88dvh;
+  }
+  .modal-head h3 {
+    font-size: 16px;
+  }
+  .comp-tabs {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .comp-tab {
+    padding: 9px 10px;
+    font-size: 12.5px;
+  }
+  .padlet-box {
+    padding: 15px 14px;
+  }
+  .padlet-box h4 {
+    font-size: 15.5px;
+  }
+  .padlet-open-btn,
+  .padlet-copy-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .badge-grid {
+    grid-template-columns: 1fr;
+  }
+  .world-label {
+    font-size: 10.5px;
+    padding: 3px 8px;
+  }
+}
+
+/* Phone Landscape (Short height <= 500px) */
+@media (max-height: 500px) {
+  .brand-panel {
+    padding: 5px 10px;
+  }
+  .brand-emblem {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+  .brand-text p {
+    display: none;
+  }
+  .minimap-card {
+    display: none;
+  }
+  #zone-guide-card {
+    max-height: 56dvh;
+  }
+  #dialogue-box {
+    max-height: 86dvh;
+    padding: 11px 14px;
+  }
+  .dialogue-body {
+    max-height: 26dvh;
+  }
+  .dialogue-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

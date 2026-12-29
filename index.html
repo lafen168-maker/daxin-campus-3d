@@ -2,7 +2,9 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1c7ed6" />
   <title>臺中市大新國小 3D 互動校園導覽 × B5-1 生成式 AI 工作坊</title>
   <meta name="description" content="與可愛大新小學生一起漫步臺中市南屯區大新國小 3D 實景校園，探索藍海操場、世界村共融遊戲場、文心森林公園圓滿戶外劇場與 B5-1 生成式 AI 融入教學工作坊彩蛋！" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -100,16 +102,21 @@
 
   <!-- Auto-Popup Verified Building & Office Directory Card -->
   <aside id="zone-guide-card" aria-live="polite">
-    <div class="zg-head">
+    <div class="zg-head" id="zg-head">
       <div>
         <div class="zg-title" id="zg-title">🏫 場館導覽</div>
         <div class="zg-sub" id="zg-sub"></div>
       </div>
-      <button class="zg-close" id="zg-close" title="暫時收合">✕</button>
+      <div class="zg-head-btns">
+        <button class="zg-toggle" id="zg-toggle" title="展開/收合樓層明細">▾</button>
+        <button class="zg-close" id="zg-close" title="暫時關閉">✕</button>
+      </div>
     </div>
-    <div class="zg-alert" id="zg-alert" style="display:none;"></div>
-    <div class="zg-floors" id="zg-floors"></div>
-    <button class="zg-action-btn" id="zg-action-btn" style="display:none;"></button>
+    <div class="zg-content" id="zg-content">
+      <div class="zg-alert" id="zg-alert" style="display:none;"></div>
+      <div class="zg-floors" id="zg-floors"></div>
+      <button class="zg-action-btn" id="zg-action-btn" style="display:none;"></button>
+    </div>
   </aside>
 
   <!-- Mobile D-Pad -->
